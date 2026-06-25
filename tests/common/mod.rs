@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -8,6 +10,7 @@ use std::os::windows;
 use std::path::{Path, PathBuf};
 use std::process;
 
+use normpath::PathExt;
 use tempfile::TempDir;
 
 /// Environment for the integration tests.
@@ -341,4 +344,52 @@ impl TestEnv {
 
         output.status
     }
+}
+
+pub static DEFAULT_DIRS: &[&str] = &["one/two/three", "one/two/three/directory_foo"];
+
+pub static DEFAULT_FILES: &[&str] = &[
+    "a.foo",
+    "one/b.foo",
+    "one/two/c.foo",
+    "one/two/C.Foo2",
+    "one/two/three/d.foo",
+    "fdignored.foo",
+    "gitignored.foo",
+    ".hidden.foo",
+    "e1 e2",
+];
+
+#[allow(clippy::let_and_return)]
+pub fn get_absolute_root_path(env: &TestEnv) -> String {
+    let path = env
+        .test_root()
+        .normalize()
+        .expect("absolute path")
+        .as_path()
+        .to_str()
+        .expect("string")
+        .to_string();
+
+    #[cfg(windows)]
+    let path = path.trim_start_matches(r"\\?\").to_string();
+
+    path
+}
+
+#[cfg(test)]
+pub fn get_test_env_with_abs_path(
+    dirs: &[&'static str],
+    files: &[&'static str],
+) -> (TestEnv, String) {
+    let env = TestEnv::new(dirs, files);
+    let root_path = get_absolute_root_path(&env);
+    (env, root_path)
+}
+
+#[cfg(test)]
+pub fn create_file_with_size<P: AsRef<std::path::Path>>(path: P, size_in_bytes: usize) {
+    let content = "#".repeat(size_in_bytes);
+    let mut f = std::fs::File::create::<P>(path).unwrap();
+    std::io::Write::write_all(&mut f, content.as_bytes()).unwrap();
 }
